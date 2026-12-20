@@ -6,8 +6,13 @@
     sender: null,
     inbox: null,
     manifest: null,
-    staging: null
+    staging: null,
+    pendingConfig: null
   };
+
+  function env() {
+    return { caches, scope: state.scope, fetchFn: (...args) => fetch(...args) };
+  }
 
   function log(message) {
     $('log').textContent += message + '\n';
@@ -24,21 +29,50 @@
     return (n / 1024 / 1024).toFixed(2) + ' Mo';
   }
 
+  async function readInstalledManifest() {
+    const { manifest } = await PCTRelay.readMeta(env());
+    if (manifest) return manifest;
+    const live = await caches.open(PCT.CACHE_LIVE);
+    const hit = await live.match(PCT.appFileUrl(state.scope, PCT.MANIFEST_PATH));
+    return hit ? await hit.json() : null;
+  }
+
   async function refreshInstalled() {
     try {
-      const cache = await caches.open(PCT.CACHE_LIVE);
-      const hit = await cache.match(PCT.appFileUrl(state.scope, PCT.MANIFEST_PATH));
-      if (!hit) return;
-      const m = await hit.json();
+      const m = await readInstalledManifest();
+      if (!m) {
+        $('installed').style.display = 'none';
+        return;
+      }
       $('installed-version').textContent = m.version || '(sans version)';
       $('installed-files').textContent =
-        m.files.length + ' fichier(s) — ' + formatBytes(m.total || 0);
+        m.files.length + ' fichier(s) — ' + formatBytes(m.total || 0) +
+        ' · seq ' + (m.seq || 0);
       $('installed-date').textContent = m.savedAt
         ? 'Reçue le ' + new Date(m.savedAt).toLocaleString('fr-FR')
         : '';
       $('installed').style.display = 'block';
     } catch (e) {
       log('Lecture cache impossible: ' + e.message);
+    }
+  }
+
+  async function refreshRelayStatus() {
+    try {
+      const { config } = await PCTRelay.readMeta(env());
+      if (!config || !config.relay) {
+        $('relay-card').style.display = 'none';
+        return;
+      }
+      $('relay-url-label').textContent = config.relay;
+      $('relay-seq').textContent = String(config.seq || 0);
+      $('relay-lastcheck').textContent = config.lastCheck
+        ? new Date(config.lastCheck).toLocaleString('fr-FR')
+        : 'jamais';
+      $('relay-lasterror').textContent = config.lastError || '';
+      $('relay-card').style.display = 'block';
+    } catch (e) {
+      log('Statut relais illisible: ' + e.message);
     }
   }
 
@@ -49,7 +83,7 @@
         const reg = await navigator.serviceWorker.register('sw.js');
         state.scope = reg.scope;
         $('sw-status').textContent =
-          'Service worker actif : l\'app reçue fonctionnera hors-ligne.';
+          'Service worker actif : l\'app reçue fonctionnera hors-ligne et vérifiera les mises à jour toute seule.';
       } catch (e) {
         $('sw-status').textContent = 'Service worker impossible : ' + e.message;
       }
@@ -57,6 +91,7 @@
       $('sw-status').textContent = 'Service worker non supporté par ce navigateur.';
     }
     await refreshInstalled();
+    await refreshRelayStatus();
   }
 
   async function acceptOffer(text) {
@@ -77,7 +112,7 @@
       $('answer-code').value = code;
       QR.show($('answer-qr'), code);
       $('answer-section').style.display = 'block';
-      setStatus("Montrez ce QR à l'expéditeur pour établir la connexion.");
+      setStatus("Montre ce QR à l'expéditeur pour établir la connexion.");
     } catch (e) {
       log('Erreur offre: ' + e.message);
       setStatus('❌ ' + e.message);
@@ -102,11 +137,10 @@
     if (manifest.mode !== 'merge') return [];
     const skip = [];
     try {
-      const live = await caches.open(PCT.CACHE_LIVE);
-      const hit = await live.match(PCT.appFileUrl(state.scope, PCT.MANIFEST_PATH));
-      if (!hit) return [];
-      const old = await hit.json();
+      const old = await readInstalledManifest();
+      if (!old) return [];
       const oldHashes = new Map((old.files || []).map(f => [f.p, f.h]));
+      const live = await caches.open(PCT.CACHE_LIVE);
       for (const f of manifest.files) {
         if (oldHashes.get(f.p) !== f.h) continue;
         if (await live.match(PCT.appFileUrl(state.scope, f.p))) skip.push(f.p);
@@ -139,21 +173,36 @@
       const response = await state.staging.match(request);
       await live.put(request, response);
     }
+    await live.delete(PCT.appFileUrl(state.scope, PCT.MANIFEST_PATH)).catch(() => {});
     const stored = Object.assign({}, state.manifest, {
       version: version || state.manifest.version,
       savedAt: new Date().toISOString()
     });
-    await live.put(
+    const meta = await caches.open(PCT.META_CACHE);
+    await meta.put(
       PCT.appFileUrl(state.scope, PCT.MANIFEST_PATH),
       new Response(JSON.stringify(stored), {
         headers: { 'Content-Type': 'application/json; charset=utf-8' }
       })
     );
+    if (state.pendingConfig && state.pendingConfig.relay && state.pendingConfig.key) {
+      const config = {
+        v: 1,
+        relay: state.pendingConfig.relay,
+        key: state.pendingConfig.key,
+        seq: stored.seq || 0,
+        lastCheck: null,
+        lastError: null
+      };
+      await PCTRelay.writeConfig(env(), meta, config);
+      log('Relais configuré : ' + config.relay + ' (seq ' + config.seq + ').');
+    }
     await caches.delete(PCT.CACHE_STAGING);
     await state.sender.sendJson({ t: 'done-ack', ok: true, version: stored.version });
-    setStatus('✅ Version « ' + stored.version + ' » installée ! Ouvrez l\'app dans le cadre ci-dessus.');
+    setStatus('✅ Version « ' + stored.version + ' » installée ! Ouvre l\'app dans le cadre ci-dessus.');
     log('Installation terminée.');
     await refreshInstalled();
+    await refreshRelayStatus();
   }
 
   async function run() {
@@ -161,6 +210,7 @@
     if (hello.v !== PCT.PROTOCOL_VERSION) {
       throw new Error('Protocole incompatible: ' + hello.v);
     }
+    state.pendingConfig = hello.config || null;
     const msgManifest = await state.inbox.waitFor('manifest');
     state.manifest = PCT.validateManifest(msgManifest.manifest);
     await caches.delete(PCT.CACHE_STAGING);
@@ -169,7 +219,8 @@
     await state.sender.sendJson({ t: 'skip', paths: skip });
     const remaining = state.manifest.files.length - skip.length;
     setStatus('Réception : ' + remaining + ' fichier(s) à recevoir…');
-    log('Version entrante: ' + state.manifest.version + ' (' + state.manifest.mode + ')');
+    log('Version entrante: ' + state.manifest.version +
+      ' (' + state.manifest.mode + ', seq ' + state.manifest.seq + ')');
 
     let receiving = null;
     while (true) {
@@ -219,6 +270,20 @@
       $('answer-code').select();
       log('Copie automatique impossible : texte sélectionné, copiez-le manuellement.');
     }
+  });
+  $('btn-check-now').addEventListener('click', async () => {
+    setStatus('Vérification du relais…');
+    const res = await PCTRelay.checkForUpdate(Object.assign(env(), { force: true }));
+    log('Relais: ' + JSON.stringify(res));
+    if (res.status === 'updated') {
+      setStatus('✅ Mise à jour seq ' + res.seq + ' installée — rouvre l\'app pour la voir.');
+    } else if (res.status === 'error') {
+      setStatus('❌ ' + res.error);
+    } else {
+      setStatus('Relais : ' + res.status);
+    }
+    await refreshInstalled();
+    await refreshRelayStatus();
   });
 
   init();

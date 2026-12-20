@@ -153,15 +153,24 @@ test('buildManifest/validateManifest : manifeste valide', () => {
   );
   assert.equal(manifest.v, 'pct/1');
   assert.equal(manifest.mode, 'merge');
+  assert.equal(manifest.seq, 0);
   assert.equal(manifest.total, 123);
   assert.equal(PCT.validateManifest(manifest), manifest);
+  const sequenced = PCT.buildManifest(
+    [{ path: 'index.html', size: 123, hash: h }],
+    { app: 'collection', version: 'v2', mode: 'merge', seq: 7 }
+  );
+  assert.equal(sequenced.seq, 7);
 });
 
 test('validateManifest : rejette les manifestes invalides', () => {
   const h = 'a'.repeat(64);
-  const base = { v: 'pct/1', mode: 'merge', files: [{ p: 'index.html', size: 1, h }] };
+  const base = { v: 'pct/1', mode: 'merge', seq: 0, files: [{ p: 'index.html', size: 1, h }] };
   assert.throws(() => PCT.validateManifest({ ...base, v: 'pct/2' }), /protocole/);
   assert.throws(() => PCT.validateManifest({ ...base, mode: 'x' }), /mode/);
+  assert.throws(() => PCT.validateManifest({ ...base, seq: -1 }), /séquence/);
+  assert.throws(() => PCT.validateManifest({ ...base, seq: '1' }), /séquence/);
+  assert.throws(() => PCT.validateManifest({ ...base, seq: undefined }), /séquence/);
   assert.throws(() => PCT.validateManifest({ ...base, files: [] }), /aucun fichier/);
   assert.throws(
     () => PCT.validateManifest({ ...base, files: [{ p: '../x', size: 1, h }] }),

@@ -12,8 +12,8 @@
   button { font: inherit; padding: .5rem 1rem; margin: .25rem .25rem .25rem 0; cursor: pointer; }
   textarea { width: 100%; min-height: 5rem; font-family: monospace; font-size: .75rem; box-sizing: border-box; }
   input[type=text] { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
-  #offer-qr, #answer-qr { max-width: 320px; margin: .5rem auto; }
-  #offer-qr svg, #answer-qr svg { width: 100%; }
+  #offer-qr { max-width: 320px; margin: .5rem auto; }
+  #offer-qr svg { width: 100%; }
   video { width: 100%; max-width: 320px; border-radius: .5rem; }
   canvas { display: none; }
   progress { width: 100%; height: 1.2rem; }
@@ -22,13 +22,14 @@
   .erreur { color: #c00; }
   #status { font-weight: 600; }
   ul#file-list { max-height: 10rem; overflow: auto; padding-left: 1.2rem; font-size: .85rem; }
+  #family-key { font-family: monospace; font-size: .8rem; }
 </style>
 </head>
 <body>
 <h1>📤 Envoyer une collection</h1>
-<p class="note">Page expéditeur — à ouvrir sur votre machine, en local
-(<code>python3 -m http.server</code> puis <code>http://localhost:8000/sender/</code>).
-Vos fichiers vont <strong>directement</strong> au téléphone de votre proche : rien n'est hébergé.</p>
+<p class="note">Page expéditeur. Tes fichiers sont lus <strong>localement dans le
+navigateur</strong> : ils partent soit en direct (WebRTC) vers le téléphone de ton
+proche, soit dans un blob chiffré que tu déposes toi-même sur ton relais statique.</p>
 
 <section>
   <h2>1. Charge utile</h2>
@@ -42,31 +43,51 @@ Vos fichiers vont <strong>directement</strong> au téléphone de votre proche : 
   </label>
   <p>
     <label><input type="radio" name="mode" value="replace" checked> Installation complète (remplace l'app existante)</label><br>
-    <label><input type="radio" name="mode" value="merge"> Mise à jour (ne renvoie que les fichiers modifiés)</label>
+    <label><input type="radio" name="mode" value="merge"> Mise à jour live (ne renvoie que les fichiers modifiés)</label>
   </p>
 </section>
 
 <section>
-  <h2>2. Réseau</h2>
+  <h2>2. Clé famille & relais statique</h2>
+  <label>Clé famille (transmise aux téléphones pendant l'install live)<br>
+    <input id="family-key" type="text" spellcheck="false">
+  </label>
+  <p>
+    <button id="btn-new-key" type="button">Générer une nouvelle clé</button>
+    <button id="btn-copy-key" type="button">Copier la clé</button>
+  </p>
+  <p class="note">La même clé sert pour tous tes proches. <strong>La changer impose une
+  ré-installation live sur chaque téléphone.</strong> Conserve-en une copie ailleurs
+  (gestionnaire de mots de passe).</p>
+  <label>URL de base du relais statique (dossier contenant latest.json et les blobs)<br>
+    <input id="relay-url" type="text" spellcheck="false">
+  </label>
+  <p class="note">Séquence relais actuelle : <strong id="seq-label">0</strong>.
+  Cette page mémorise clé, relais et dernier manifeste publié dans ton navigateur
+  (localStorage) : pense à exporter la clé si tu changes de machine.</p>
+</section>
+
+<section>
+  <h2>3. Réseau (live)</h2>
   <label>Serveurs STUN (séparés par des virgules)<br>
     <input id="stun" type="text" value="stun:stun.l.google.com:19302">
   </label>
   <p class="note">Vide = échange sur le même Wi-Fi uniquement, aucun serveur contacté.
-  Sinon, STUN ne voit que le mappage IP/port nécessaire à la connexion — jamais vos fichiers,
-  qui sont chiffrés de bout en bout (DTLS).</p>
+  Sinon, STUN ne voit que le mappage IP/port — jamais vos fichiers, chiffrés de bout en bout.</p>
 </section>
 
 <section>
-  <h2>3. Créer l'offre</h2>
+  <h2>4. Créer l'offre (live)</h2>
   <button id="btn-offer" type="button">Créer le QR d'offre</button>
   <div id="offer-qr"></div>
   <textarea id="offer-code" readonly placeholder="Le code texte de l'offre apparaîtra ici"></textarea>
   <button id="btn-copy-offer" type="button">Copier le code</button>
-  <p class="note">Votre proche scanne ce QR avec sa page de réception (ou vous transmettez le code texte par message).</p>
+  <p class="note">Ton proche scanne ce QR avec sa page de réception. La clé famille et
+  l'URL du relais sont transmises dans le canal chiffré, sans étape supplémentaire.</p>
 </section>
 
 <section>
-  <h2>4. Accepter la réponse</h2>
+  <h2>5. Accepter la réponse (live)</h2>
   <button id="btn-scan-answer" type="button">Scanner le QR de réponse</button>
   <video id="video" playsinline muted style="display:none"></video>
   <canvas id="canvas"></canvas>
@@ -75,13 +96,26 @@ Vos fichiers vont <strong>directement</strong> au téléphone de votre proche : 
 </section>
 
 <section>
-  <h2>5. Transfert</h2>
+  <h2>6. Transfert live</h2>
   <p id="status">En attente…</p>
   <progress id="progress" max="1" value="0"></progress>
   <div id="log"></div>
 </section>
 
+<section>
+  <h2>7. Publier sur le relais statique (sans live)</h2>
+  <p class="note">Génère deux fichiers à partir du dossier choisi en étape 1 :
+  <code>update-seq&lt;N&gt;.bin</code> (blob chiffré avec la clé famille, seuls les
+  fichiers modifiés depuis la dernière publication) et <code>latest.json</code>.
+  Dépose-les dans le dossier <code>relay/</code> de ton hébergement statique
+  (commit + push si c'est ce repo), <strong>en conservant les anciens blobs</strong>.
+  Les téléphones installés récupèrent la maj tout seuls à leur prochaine ouverture.</p>
+  <button id="btn-publish" type="button">Générer les fichiers de mise à jour</button>
+  <p id="publish-status" class="note"></p>
+</section>
+
 <script src="../shared/pct.js"></script>
+<script src="../shared/pct-relay.js"></script>
 <script src="../shared/qrcode.js"></script>
 <script src="../shared/jsQR.js"></script>
 <script src="../shared/net.js"></script>
