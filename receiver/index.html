@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recevoir une collection — PCT</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+  section { border: 1px solid #8884; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 0; }
+  button, .bouton { font: inherit; padding: .5rem 1rem; margin: .25rem .25rem .25rem 0; cursor: pointer; display: inline-block; }
+  textarea { width: 100%; min-height: 5rem; font-family: monospace; font-size: .75rem; box-sizing: border-box; }
+  input[type=text] { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+  #answer-qr { max-width: 320px; margin: .5rem auto; }
+  #answer-qr svg { width: 100%; }
+  video { width: 100%; max-width: 320px; border-radius: .5rem; }
+  canvas { display: none; }
+  progress { width: 100%; height: 1.2rem; }
+  #log { font-family: monospace; font-size: .8rem; white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+  .note { font-size: .85rem; opacity: .8; }
+  .erreur { color: #c00; }
+  #status { font-weight: 600; }
+  #installed { background: #8881; }
+</style>
+</head>
+<body>
+<h1>📥 Recevoir une collection</h1>
+<p class="note">Cette page reçoit l'application <strong>directement depuis le téléphone
+de l'expéditeur</strong>, sans passer par un serveur. Une fois reçue, l'app fonctionne
+hors-ligne, même avion.</p>
+
+<section id="installed" style="display:none">
+  <h2>Application installée</h2>
+  <p>Version : <strong id="installed-version"></strong><br>
+  <span id="installed-files" class="note"></span><br>
+  <span id="installed-date" class="note"></span></p>
+  <a id="open-app" class="bouton" href="app/">Ouvrir l'application</a>
+  <p class="note">Pour la garder comme une vraie app : ouvrez-la, puis
+  <strong>Partager → Sur l'écran d'accueil</strong> (iPhone) ou
+  <strong>⋮ → Ajouter à l'écran d'accueil</strong> (Android).</p>
+</section>
+
+<section>
+  <h2>État</h2>
+  <p id="sw-status" class="note">Initialisation…</p>
+  <label>Serveurs STUN (identiques à ceux de l'expéditeur)<br>
+    <input id="stun" type="text" value="stun:stun.l.google.com:19302">
+  </label>
+  <p class="note">Vide = même Wi-Fi uniquement.</p>
+</section>
+
+<section>
+  <h2>1. Scanner l'offre de l'expéditeur</h2>
+  <button id="btn-scan-offer" type="button">Scanner le QR d'offre</button>
+  <video id="video" playsinline muted style="display:none"></video>
+  <canvas id="canvas"></canvas>
+  <textarea id="offer-code" placeholder="Ou collez ici le code texte de l'offre"></textarea>
+  <button id="btn-offer-paste" type="button">Utiliser ce code</button>
+</section>
+
+<section id="answer-section" style="display:none">
+  <h2>2. Montrer la réponse à l'expéditeur</h2>
+  <p class="note">L'expéditeur scanne ce QR avec sa page d'envoi (ou utilisez le code texte).</p>
+  <div id="answer-qr"></div>
+  <textarea id="answer-code" readonly></textarea>
+  <button id="btn-copy-answer" type="button">Copier le code</button>
+</section>
+
+<section>
+  <h2>3. Réception</h2>
+  <p id="status">En attente…</p>
+  <progress id="progress" max="1" value="0"></progress>
+  <div id="log"></div>
+</section>
+
+<script src="../shared/pct.js"></script>
+<script src="../shared/qrcode.js"></script>
+<script src="../shared/jsQR.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/qr.js"></script>
+<script src="receiver.js"></script>
+</body>
+</html>

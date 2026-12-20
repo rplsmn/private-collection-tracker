@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Envoyer une collection — PCT</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+  section { border: 1px solid #8884; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 0; }
+  button { font: inherit; padding: .5rem 1rem; margin: .25rem .25rem .25rem 0; cursor: pointer; }
+  textarea { width: 100%; min-height: 5rem; font-family: monospace; font-size: .75rem; box-sizing: border-box; }
+  input[type=text] { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+  #offer-qr, #answer-qr { max-width: 320px; margin: .5rem auto; }
+  #offer-qr svg, #answer-qr svg { width: 100%; }
+  video { width: 100%; max-width: 320px; border-radius: .5rem; }
+  canvas { display: none; }
+  progress { width: 100%; height: 1.2rem; }
+  #log { font-family: monospace; font-size: .8rem; white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+  .note { font-size: .85rem; opacity: .8; }
+  .erreur { color: #c00; }
+  #status { font-weight: 600; }
+  ul#file-list { max-height: 10rem; overflow: auto; padding-left: 1.2rem; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>📤 Envoyer une collection</h1>
+<p class="note">Page expéditeur — à ouvrir sur votre machine, en local
+(<code>python3 -m http.server</code> puis <code>http://localhost:8000/sender/</code>).
+Vos fichiers vont <strong>directement</strong> au téléphone de votre proche : rien n'est hébergé.</p>
+
+<section>
+  <h2>1. Charge utile</h2>
+  <button id="btn-demo" type="button">Charger la démo</button>
+  <button id="btn-pick" type="button">Choisir un dossier…</button>
+  <input id="input-dir" type="file" webkitdirectory multiple hidden>
+  <ul id="file-list"></ul>
+  <p id="total-size" class="note"></p>
+  <label>Version (étiquette visible chez le destinataire)<br>
+    <input id="version" type="text">
+  </label>
+  <p>
+    <label><input type="radio" name="mode" value="replace" checked> Installation complète (remplace l'app existante)</label><br>
+    <label><input type="radio" name="mode" value="merge"> Mise à jour (ne renvoie que les fichiers modifiés)</label>
+  </p>
+</section>
+
+<section>
+  <h2>2. Réseau</h2>
+  <label>Serveurs STUN (séparés par des virgules)<br>
+    <input id="stun" type="text" value="stun:stun.l.google.com:19302">
+  </label>
+  <p class="note">Vide = échange sur le même Wi-Fi uniquement, aucun serveur contacté.
+  Sinon, STUN ne voit que le mappage IP/port nécessaire à la connexion — jamais vos fichiers,
+  qui sont chiffrés de bout en bout (DTLS).</p>
+</section>
+
+<section>
+  <h2>3. Créer l'offre</h2>
+  <button id="btn-offer" type="button">Créer le QR d'offre</button>
+  <div id="offer-qr"></div>
+  <textarea id="offer-code" readonly placeholder="Le code texte de l'offre apparaîtra ici"></textarea>
+  <button id="btn-copy-offer" type="button">Copier le code</button>
+  <p class="note">Votre proche scanne ce QR avec sa page de réception (ou vous transmettez le code texte par message).</p>
+</section>
+
+<section>
+  <h2>4. Accepter la réponse</h2>
+  <button id="btn-scan-answer" type="button">Scanner le QR de réponse</button>
+  <video id="video" playsinline muted style="display:none"></video>
+  <canvas id="canvas"></canvas>
+  <textarea id="answer-code" placeholder="Ou collez ici le code texte de la réponse"></textarea>
+  <button id="btn-answer-paste" type="button">Utiliser ce code</button>
+</section>
+
+<section>
+  <h2>5. Transfert</h2>
+  <p id="status">En attente…</p>
+  <progress id="progress" max="1" value="0"></progress>
+  <div id="log"></div>
+</section>
+
+<script src="../shared/pct.js"></script>
+<script src="../shared/qrcode.js"></script>
+<script src="../shared/jsQR.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/qr.js"></script>
+<script src="sender.js"></script>
+</body>
+</html>

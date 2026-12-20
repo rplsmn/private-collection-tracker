@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collection démo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; }
+  .carte { border: 1px solid #8884; border-radius: .5rem; padding: .6rem; text-align: center; }
+  .carte img { width: 100%; border-radius: .3rem; }
+  .carte h2 { font-size: 1rem; margin: .4rem 0 .2rem; }
+  .carte p { margin: 0; font-size: .85rem; opacity: .75; }
+  .carte span { display: inline-block; margin-top: .4rem; font-size: .75rem; padding: .15rem .5rem; border-radius: 1rem; background: #8883; }
+  .possede span { background: #2a2; color: #fff; }
+</style>
+</head>
+<body>
+<h1>📚 <span id="titre">Collection démo</span></h1>
+<p id="version">Chargement…</p>
+<div id="grid"></div>
+<script>
+fetch('data.json')
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('titre').textContent = data.titre;
+    document.getElementById('version').textContent =
+      data.version + ' — fonctionne hors-ligne, reçue en pair-à-pair';
+    const grid = document.getElementById('grid');
+    for (const item of data.items) {
+      const card = document.createElement('article');
+      card.className = item.possede ? 'carte possede' : 'carte';
+      const img = document.createElement('img');
+      img.src = item.couverture;
+      img.alt = '';
+      const h2 = document.createElement('h2');
+      h2.textContent = item.titre;
+      const p = document.createElement('p');
+      p.textContent = item.annee;
+      const span = document.createElement('span');
+      span.textContent = item.possede ? 'en collection' : 'manquant';
+      card.append(img, h2, p, span);
+      grid.appendChild(card);
+    }
+  })
+  .catch(e => {
+    document.getElementById('version').textContent = 'Erreur: ' + e.message;
+  });
+</script>
+</body>
+</html>

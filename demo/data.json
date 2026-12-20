@@ -1,0 +1,9 @@
+{
+  "titre": "Collection démo",
+  "version": "démo v1",
+  "items": [
+    { "titre": "Le lotus blanc", "annee": 1973, "possede": true, "couverture": "covers/lotus.svg" },
+    { "titre": "Le tigre de neige", "annee": 1976, "possede": false, "couverture": "covers/tigre.svg" },
+    { "titre": "La nuit étoilée", "annee": 1981, "possede": true, "couverture": "covers/nuit.svg" }
+  ]
+}

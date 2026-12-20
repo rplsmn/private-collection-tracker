@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="260" viewBox="0 0 200 260">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7b8d0"/>
+      <stop offset="1" stop-color="#c94f7c"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="260" fill="url(#g)"/>
+  <text x="100" y="120" font-size="64" text-anchor="middle">🪷</text>
+  <text x="100" y="180" font-size="20" text-anchor="middle" fill="#fff" font-family="sans-serif">Le lotus blanc</text>
+  <text x="100" y="205" font-size="14" text-anchor="middle" fill="#ffe3ee" font-family="sans-serif">1973</text>
+</svg>
