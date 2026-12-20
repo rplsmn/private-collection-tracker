@@ -26,9 +26,9 @@
 </head>
 <body>
 <h1>📥 Recevoir une collection</h1>
-<p class="note">Cette page reçoit l'application <strong>directement depuis le téléphone
+<p class="note">Cette page reçoit l'application <strong>directement depuis l'appareil
 de l'expéditeur</strong>, sans passer par un serveur. Une fois reçue, l'app fonctionne
-hors-ligne, même avion.</p>
+hors-ligne et vérifie toute seule les mises à jour à chaque ouverture.</p>
 
 <section id="installed" style="display:none">
   <h2>Application installée</h2>
@@ -39,6 +39,17 @@ hors-ligne, même avion.</p>
   <p class="note">Pour la garder comme une vraie app : ouvrez-la, puis
   <strong>Partager → Sur l'écran d'accueil</strong> (iPhone) ou
   <strong>⋮ → Ajouter à l'écran d'accueil</strong> (Android).</p>
+</section>
+
+<section id="relay-card" style="display:none">
+  <h2>Mises à jour automatiques</h2>
+  <p class="note">Relais : <span id="relay-url-label"></span><br>
+  Séquence installée : <strong id="relay-seq"></strong> ·
+  Dernière vérif : <span id="relay-lastcheck">jamais</span><br>
+  <span id="relay-lasterror" class="erreur"></span></p>
+  <button id="btn-check-now" type="button">Vérifier maintenant</button>
+  <p class="note">Sinon, rien à faire : l'app vérifie le relais toute seule à chaque
+  ouverture et installe la nouveauté en arrière-plan (visible à l'ouverture suivante).</p>
 </section>
 
 <section>
@@ -75,6 +86,7 @@ hors-ligne, même avion.</p>
 </section>
 
 <script src="../shared/pct.js"></script>
+<script src="../shared/pct-relay.js"></script>
 <script src="../shared/qrcode.js"></script>
 <script src="../shared/jsQR.js"></script>
 <script src="../shared/net.js"></script>

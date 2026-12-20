@@ -55,12 +55,14 @@ UI is in French (family-facing); this document is in English.
 | `sender/` | Sender console — runs locally on your machine (`localhost`) |
 | `receiver/` | Receiver loader + `sw.js` — hosted once on any static HTTPS host |
 | `shared/pct.js` | Protocol: signaling pack/unpack, manifests, hashing, MIME |
+| `shared/pct-relay.js` | Family key, AES-GCM payloads, relay check & install |
 | `shared/net.js` | WebRTC helpers: ICE gathering, backpressure, message inbox |
 | `shared/qr.js` | QR display and camera scanning |
 | `shared/qrcode.js`, `shared/jsQR.js` | Vendored QR libraries (see notices) |
 | `demo/` | Synthetic demo payload for end-to-end tests (no real data) |
 | `tools/optimize.py` | Converts a static build to a small WebP payload |
-| `tests/` | Node unit tests for the protocol module |
+| `relay/` | Static relay drop point (`latest.json` + encrypted blobs) |
+| `tests/` | Node unit tests (protocol + relay, mocked end-to-end) |
 
 ## Quick start
 
@@ -104,6 +106,44 @@ Do **not** commit real payloads to this repo — they are meant to stay private.
 If the loader itself (`receiver/`, `shared/`) evolves, recipients simply reload
 the loader page once; the installed app and its cache are left untouched.
 
+## Static relay updates (phase 1: no live session needed)
+
+After the initial live install, day-to-day updates can go through a **dumb static
+relay** — no server code, no accounts:
+
+1. **Install (live, once per phone)** — the sender page holds a **family key**
+   (AES-GCM, section 2 of the sender UI) and transmits it **inside the encrypted
+   WebRTC channel**, together with the relay base URL. Nothing extra for your
+   relative.
+2. **Publish (you, on your machine)** — rebuild + optimize your tracker, then use
+   section 7 of the sender page (*Générer les fichiers de mise à jour*). It
+   downloads two files: `update-seq<N>.bin` (only the files changed since the
+   last relay publish, encrypted with the family key) and `latest.json` (seq,
+   version, size, SHA-256 of the blob). Drop both into `relay/` of your static
+   host and commit + push — **keep the older blobs**: a device that is several
+   updates behind fetches the chain `seq+1 … latest` in order.
+3. **Check (their phone, automatically)** — the service worker fetches
+   `<relay>/latest.json` on each app open (navigation), at most once per minute.
+   If the seq is newer, it downloads the missing blobs, decrypts them with the
+   installed key, verifies every SHA-256 and merges the files into the offline
+   cache. The update is visible at the **next** open. The collection app itself
+   (your `index.html`) is **not modified**: the check lives in the service
+   worker. The loader page also shows relay status and has a *Vérifier
+   maintenant* button.
+
+### Relay security model
+
+- The relay only ever stores **ciphertext** + `latest.json`. It exposes update
+  **metadata** (seq, timing, encrypted size), never collection content.
+- The family key and the manifest live in a separate `pct-meta` cache that the
+  service worker **never serves over HTTP** (`__*` paths are explicitly
+  blocked), so they are not web-accessible on the public origin.
+- This is a **shared family key**, not per-recipient keys: anyone holding it can
+  decrypt. Rotating it requires a live re-install on every phone.
+- The relay host must allow CORS for cross-origin fetches (GitHub Pages does).
+- The sender page keeps key, relay URL, seq and last relay manifest in
+  **localStorage**: export the key if you switch machines or browsers.
+
 ## Limitations
 
 - **Live transfer**: both devices must be online at the same time (no
@@ -116,13 +156,18 @@ the loader page once; the installed app and its cache are left untouched.
   for the sender. If QR scanning fails, use the text-code fallback.
 - No encryption at rest beyond the phone's own storage: anyone with unlocked
   access to the phone can open the app.
+- **Relay updates** apply at the next app open after the check (one-open delay),
+  and require every `update-seq*.bin` to remain on the relay; a missing
+  intermediate blob is reported as "relais incomplet" and needs a live
+  re-install. The family key is shared by all recipients; rotating it means a
+  live re-install everywhere.
 
 ## Development
 
 No build step, no runtime dependencies. Protocol unit tests:
 
 ```bash
-node --test        # 14 tests (signaling, manifests, hashing, chunking)
+node --test        # 25 tests (signaling, manifests, relay crypto, mocked update chain)
 ```
 
 Browser-to-browser WebRTC itself must be tested on real devices (see Quick

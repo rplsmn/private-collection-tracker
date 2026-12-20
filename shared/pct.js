@@ -9,7 +9,9 @@
   const BUFFER_LOW = 256 * 1024;
   const CACHE_LIVE = 'pct-app';
   const CACHE_STAGING = 'pct-staging';
+  const META_CACHE = 'pct-meta';
   const MANIFEST_PATH = '__manifest.json';
+  const CONFIG_PATH = '__pct-config.json';
   const SIGNAL_PREFIX = 'PCT1';
 
   const MIME_TYPES = {
@@ -155,6 +157,7 @@
       app: options.app || 'collection',
       version: String(options.version || ''),
       mode: options.mode === 'replace' ? 'replace' : 'merge',
+      seq: Number.isInteger(options.seq) && options.seq >= 0 ? options.seq : 0,
       files: entries.map(e => ({ p: e.path, size: e.size, h: e.hash })),
       total: entries.reduce((sum, e) => sum + e.size, 0)
     };
@@ -168,6 +171,9 @@
     }
     if (manifest.mode !== 'replace' && manifest.mode !== 'merge') {
       throw new Error('Manifeste invalide : mode');
+    }
+    if (!Number.isInteger(manifest.seq) || manifest.seq < 0) {
+      throw new Error('Manifeste invalide : séquence');
     }
     if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
       throw new Error('Manifeste invalide : aucun fichier');
@@ -194,7 +200,9 @@
     BUFFER_LOW,
     CACHE_LIVE,
     CACHE_STAGING,
+    META_CACHE,
     MANIFEST_PATH,
+    CONFIG_PATH,
     mimeFor,
     isValidPath,
     appFileUrl,
